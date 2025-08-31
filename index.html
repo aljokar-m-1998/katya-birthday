@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>З Днем Народження, Катя!</title>
+<style>
+:root { --blue:#0057B7; --yellow:#FFD700; }
+*{ box-sizing:border-box; }
+body{
+  margin:0; font-family:'Segoe UI', Tahoma, sans-serif; color:#fff; text-align:center; overflow:hidden;
+  background:linear-gradient(135deg,var(--blue),var(--yellow));
+}
+header{ padding:20px 12px; animation:fadeIn 1.2s ease; }
+h1{ font-size:2.4em; margin:.1em 0; text-shadow:2px 2px 6px rgba(0,0,0,.35); }
+h2{ font-size:1.2em; font-weight:500; margin:.2em 0 .8em; }
+#score{ font-size:1.05em; opacity:.95; }
+
+#gift-box{
+  margin:16px auto; width:clamp(240px,60vw,340px); height:150px;
+  background:rgba(0,0,0,.25); border-radius:12px; display:flex; align-items:center; justify-content:center;
+  cursor:pointer; font-size:1.2em; font-weight:700; box-shadow:0 10px 25px rgba(0,0,0,.3); transition:.25s;
+  border:2px solid rgba(255,255,255,.3);
+}
+#gift-box:hover{ background:rgba(0,0,0,.38); transform:translateY(-2px); }
+
+#message{
+  display:none; font-size:1.06em; max-width:680px; margin:12px auto; padding:14px 16px; line-height:1.65;
+  background:rgba(0,0,0,.25); border-radius:12px; border:1px solid rgba(255,255,255,.25);
+}
+#musicBtn{
+  display:none; margin-top:10px; padding:10px 15px; border-radius:10px; border:none; cursor:pointer;
+  background:#fff; color:#222; font-weight:700;
+}
+
+.balloon{
+  position:absolute; width:72px; height:94px; border-radius:48% 52% 50% 50%;
+  cursor:pointer; will-change:transform,left,top;
+  background:
+    radial-gradient(circle at 28% 28%, rgba(255,255,255,.90), rgba(255,255,255,0) 42%),
+    radial-gradient(circle at 70% 75%, rgba(0,0,0,.25), rgba(0,0,0,0) 45%);
+  box-shadow: inset -6px -12px 18px rgba(0,0,0,.18), 0 6px 16px rgba(0,0,0,.28);
+  animation:float 6s ease-in-out infinite;
+}
+.balloon::after{
+  content:""; position:absolute; top:94px; left:50%; width:2px; height:54px; transform:translateX(-50%);
+  background:rgba(255,255,255,.9);
+}
+
+.pop-effect{
+  position:absolute; width:40px; height:40px; border-radius:50%;
+  background:rgba(255,255,255,.9); pointer-events:none; animation:pop .6s ease-out forwards;
+}
+.spark{
+  position:absolute; width:8px; height:8px; border-radius:50%; background:#fff; pointer-events:none;
+  box-shadow:0 0 10px currentColor, 0 0 18px currentColor; animation:spark .6s ease-out forwards;
+}
+
+@keyframes pop{ 0%{transform:scale(1);opacity:1;} 100%{transform:scale(10);opacity:0;} }
+@keyframes spark{ 0%{transform:translate(0,0) scale(1);opacity:1;} 100%{transform:translate(var(--x),var(--y)) scale(.6);opacity:0;} }
+@keyframes float{ 0%{transform:translateY(0) rotate(0deg);} 50%{transform:translateY(-100px) rotate(1.5deg);} 100%{transform:translateY(0) rotate(0deg);} }
+@keyframes fadeIn{ from{opacity:0;transform:translateY(-10px);} to{opacity:1;transform:none;} }
+
+@media (max-width:420px){
+  .balloon{ width:64px; height:84px; }
+  .balloon::after{ top:84px; height:48px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎉 З Днем Народження, Катя! 🎉</h1>
+  <h2>Нехай цей рік буде сповнений радості, тепла та любові.</h2>
+  <p>Сьогодні: <span id="today"></span></p>
+  <div id="score">Очки: 0</div>
+</header>
+
+<div id="gift-box">🎁 Натисни, щоб відкрити</div>
+
+<div id="message">
+  Дорога Катя, бажаю тобі безмежного щастя, міцного здоров’я та здійснення найзаповітніших мрій.
+  Нехай кожен день нового року приносить тобі радість, натхнення й тепло близьких.
+  Хай удача завжди буде поруч, а серце наповнюється світлом і гармонією.
+  🌸 З найкращими побажаннями від Махмуд.
+  <br>
+  <button id="musicBtn">🎶 تشغيل أغنية عيد الميلاد</button>
+</div>
+
+<script>
+(() => {
+  // التاريخ بصيغة أوكرانية
+  document.getElementById('today').textContent = new Date().toLocaleDateString('uk-UA');
+
+  const colors = ['#ff4d4d','#4dff4d','#4d4dff','#ffff4d','#ff66ff','#00ffff','#ffa64d','#66ff99'];
+  const scoreEl = document.getElementById('score');
+  const giftBox = document.getElementById('gift-box');
+  const message = document.getElementById('message');
+  const musicBtn = document.getElementById('musicBtn');
+
+  let score = 0;
+  let audioCtx = null;
+  let scheduledStops = [];
+
+  function ensureAudioCtx(){
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === 'suspended') return audioCtx.resume();
+    return Promise.resolve();
+  }
+
+  // صوت فرقعة واضح (WebAudio)
+  function playPop(){
+    if(!audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(220, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.12);
+    g.gain.setValueAtTime(0.9, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+    o.connect(g).connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime + 0.13);
+  }
+
+  // نوتات Happy Birthday (WebAudio — بدون ملفات خارجية)
+  const NOTES = {
+    'C4':261.63,'D4':293.66,'E4':329.63,'F4':349.23,'G4':392.00,'A4':440.00,'B4':493.88,
+    'C5':523.25,'D5':587.33,'E5':659.25,'F5':698.46,'G5':783.99
+  };
+  const MELODY = [
+    ['G4',400],['G4',400],['A4',800],['G4',800],['C5',800],['B4',1600],
+    ['G4',400],['G4',400],['A4',800],['G4',800],['D5',800],['C5',1600],
+    ['G4',400],['G4',400],['G5',800],['E5',800],['C5',800],['B4',800],['A4',1200],
+    ['F5',400],['F5',400],['E5',800],['C5',800],['D5',800],['C5',1600]
+  ];
+
+  function stopMelody(){
+    scheduledStops.forEach(s => { try { s.node.stop(s.t); } catch(e){} });
+    scheduledStops = [];
+  }
+
+  function playMelody(){
+    if(!audioCtx) return;
+    stopMelody();
+    let t = audioCtx.currentTime + 0.02;
+    const volume = 0.35;
+
+    MELODY.forEach(([note, ms])=>{
+      const freq = NOTES[note];
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(volume, t + 0.02);
+      const dur = ms/1000;
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t);
+      const stopAt = t + dur + 0.02;
+      o.stop(stopAt);
+      scheduledStops.push({node:o, t:stopAt});
+      t += (ms + 60)/1000; // فاصل خفيف
+    });
+  }
+
+  // تأثير الفرقعة (حلقة + شرارات)
+  function createPopEffect(x, y){
+    const effect = document.createElement('div');
+    effect.className = 'pop-effect';
+    effect.style.left = (x - 20) + 'px';
+    effect.style.top  = (y - 20) + 'px';
+    document.body.appendChild(effect);
+    setTimeout(()=> effect.remove(), 600);
+
+    const sparkColors = ['#fff','#ffe066','#ffd166','#ff6b6b','#66ffd1','#66a3ff'];
+    for(let i=0;i<12;i++){
+      const s = document.createElement('div');
+      s.className = 'spark';
+      const angle = (Math.PI*2*i)/12;
+      const dist = 70;
+      s.style.left = x + 'px';
+      s.style.top  = y + 'px';
+      s.style.color = sparkColors[i % sparkColors.length];
+      s.style.setProperty('--x', Math.cos(angle)*dist + 'px');
+      s.style.setProperty('--y', Math.sin(angle)*dist + 'px');
+      document.body.appendChild(s);
+      setTimeout(()=> s.remove(), 600);
+    }
+  }
+
+  function randomPos(max){ return Math.max(8, Math.random()*(max - 90)); }
+
+  function createBalloon(){
+    const b = document.createElement('div');
+    b.className = 'balloon';
+    b.style.backgroundColor = colors[(Math.random()*colors.length)|0];
+    document.body.appendChild(b);
+
+    function move(){
+      b.style.left = randomPos(window.innerWidth) + 'px';
+      b.style.top  = randomPos(window.innerHeight) + 'px';
+    }
+
+    b.addEventListener('click', (e)=>{
+      score++;
+      scoreEl.textContent = 'Очки: ' + score;
+      playPop();
+      createPopEffect(e.clientX, e.clientY);
+      move();
+    });
+
+    move();
+    setInterval(move, 3000 + Math.random()*1500);
+  }
+
+  // زر تشغيل يدوي لو المتصفح طلب تفاعل إضافي
+  musicBtn.addEventListener('click', ()=>{
+    ensureAudioCtx().then(()=> { playMelody(); musicBtn.style.display='none'; });
+  });
+
+  // فتح الهدية: تفعيل الصوت + تشغيل اللحن + إطلاق البالونات
+  giftBox.addEventListener('click', ()=>{
+    giftBox.style.display = 'none';
+    message.style.display = 'block';
+    ensureAudioCtx()
+      .then(()=> { playMelody(); })
+      .catch(()=> { musicBtn.style.display='inline-block'; });
+    playPop(); // فرقعة ترحيبية
+    for(let i=0;i<14;i++) createBalloon();
+  });
+
+  // إعادة تموضع البالونات عند تغيير الحجم
+  window.addEventListener('resize', ()=>{
+    document.querySelectorAll('.balloon').forEach(b=>{
+      b.style.left = randomPos(window.innerWidth) + 'px';
+      b.style.top  = randomPos(window.innerHeight) + 'px';
+    });
+  });
+})();
+</script>
+</body>
+</html>
